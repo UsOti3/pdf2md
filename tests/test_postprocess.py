@@ -19,3 +19,29 @@ class TestNormalizeWhitespace:
     def test_preserves_markdown_table_spacing(self):
         md = "| col1 | col2 |\n|------|------|\n| a    | b    |"
         assert normalize_whitespace(md) == md
+
+
+from pdf2md.postprocess import strip_page_artifacts
+
+
+class TestStripPageArtifacts:
+    def test_removes_page_x_of_y(self):
+        md = "content\nPage 1 of 5\nmore content"
+        assert strip_page_artifacts(md) == "content\nmore content"
+
+    def test_removes_chinese_page_markers(self):
+        md = "第 1 页 / 共 10 页\ncontent"
+        assert strip_page_artifacts(md) == "content"
+
+    def test_removes_isolated_page_numbers(self):
+        # A line containing only a number, likely a page footer
+        md = "content\n\n3\n\nnext chapter"
+        assert strip_page_artifacts(md) == "content\n\nnext chapter"
+
+    def test_keeps_numbers_in_context(self):
+        md = "KRAS p.G12D detected at 15.3% VAF"
+        assert strip_page_artifacts(md) == md
+
+    def test_keeps_numbers_in_bullet_lists(self):
+        md = "- 1\n- 2\n- 3"
+        assert strip_page_artifacts(md) == md
