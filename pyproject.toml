@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pdf2md"
+version = "0.1.0"
+description = "Convert any PDF to LLM-ready markdown with Chinese-preserving OCR fallback"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Zuen" }]
+license = { text = "MIT" }
+dependencies = [
+    "pymupdf4llm>=0.0.17",
+    "pymupdf>=1.24",
+    "ocrmypdf>=16.0",
+    "click>=8.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=4.1",
+]
+
+[project.scripts]
+pdf2md = "pdf2md.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-v --tb=short"
