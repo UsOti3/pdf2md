@@ -1,0 +1,1 @@
+"""Orchestrator: detect → extract → postprocess."""
