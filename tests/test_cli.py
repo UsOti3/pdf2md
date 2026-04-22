@@ -31,3 +31,47 @@ class TestCliBasic:
         runner = CliRunner()
         result = runner.invoke(main, [str(fake)])
         assert result.exit_code == 2
+
+
+class TestCliFlags:
+    def test_dry_run_does_not_write_output(self, clean_zh_pdf: Path, tmp_path: Path):
+        dst_pdf = tmp_path / "input.pdf"
+        dst_pdf.write_bytes(clean_zh_pdf.read_bytes())
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(dst_pdf), "--dry-run"])
+        assert result.exit_code == 0
+        assert "strategy=" in result.output
+        assert not (tmp_path / "input.md").exists()
+
+    def test_force_ocr_and_no_ocr_conflict(self, clean_zh_pdf: Path, tmp_path: Path):
+        dst_pdf = tmp_path / "input.pdf"
+        dst_pdf.write_bytes(clean_zh_pdf.read_bytes())
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(dst_pdf), "--force-ocr", "--no-ocr"])
+        assert result.exit_code == 2
+
+    def test_custom_output_path(self, clean_zh_pdf: Path, tmp_path: Path):
+        dst_pdf = tmp_path / "input.pdf"
+        dst_pdf.write_bytes(clean_zh_pdf.read_bytes())
+        custom_out = tmp_path / "custom" / "result.md"
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(dst_pdf), "-o", str(custom_out)])
+        assert result.exit_code == 0, result.output
+        assert custom_out.exists()
+
+    def test_jsonl_log_sidecar(self, clean_zh_pdf: Path, tmp_path: Path):
+        import json as _json
+        dst_pdf = tmp_path / "input.pdf"
+        dst_pdf.write_bytes(clean_zh_pdf.read_bytes())
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(dst_pdf)])
+        assert result.exit_code == 0
+        log = (tmp_path / "input.log").read_text(encoding="utf-8")
+        entry = _json.loads(log.strip())
+        assert entry["strategy_used"] == "native"
+        assert "probe" in entry
+        assert "warnings" in entry
