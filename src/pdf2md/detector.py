@@ -1,5 +1,8 @@
 """Probe PDF text-layer quality and pick extraction strategy."""
 
+from dataclasses import dataclass, field
+from typing import Literal
+
 # CJK Unicode ranges we consider "Chinese text":
 # U+3000-303F  CJK Symbols and Punctuation
 # U+3400-4DBF  CJK Unified Ideographs Extension A
@@ -23,3 +26,73 @@ def count_cjk_chars(text: str) -> int:
                 count += 1
                 break
     return count
+
+
+# Strategy thresholds (spec §2). Pure English text is fine; we only trigger OCR
+# when we suspect the text layer itself is broken or missing.
+_MIN_CHARS_PER_PAGE = 50         # Below this = likely scanned
+_MAX_IMAGE_COVERAGE = 0.8        # Above this = page is mostly image
+_CJK_BROKEN_THRESHOLD = 0.05     # Below this CJK ratio AND we saw some Chinese = broken CMap
+_MIN_CJK_TO_ASSUME_CHINESE = 20  # Below this total CJK = treat as non-Chinese doc
+
+
+@dataclass
+class ProbeResult:
+    """Outcome of detector.probe()."""
+    strategy: Literal["native", "ocr"]
+    reason: str
+    metrics: dict = field(default_factory=dict)
+
+
+def decide_strategy(
+    total_chars: int,
+    cjk_chars: int,
+    pages: int,
+    image_coverage: float,
+) -> ProbeResult:
+    """Pick extraction strategy based on probe metrics."""
+    metrics = {
+        "total_chars": total_chars,
+        "cjk_chars": cjk_chars,
+        "pages": pages,
+        "image_coverage": image_coverage,
+    }
+
+    # Rule 1: Too little text → must be scanned
+    chars_per_page = total_chars / pages if pages else 0
+    if chars_per_page < _MIN_CHARS_PER_PAGE:
+        return ProbeResult(
+            strategy="ocr",
+            reason=f"low text density ({chars_per_page:.1f} chars/page, likely scanned)",
+            metrics=metrics,
+        )
+
+    # Rule 2: Lots of text but CJK ratio is suspiciously low → broken Chinese font
+    # Only triggers if document seems to be a Chinese document (has SOME CJK characters,
+    # suggesting the content was meant to be Chinese but extraction lost most of it).
+    if total_chars > 0:
+        cjk_ratio = cjk_chars / total_chars
+        if (
+            cjk_chars >= _MIN_CJK_TO_ASSUME_CHINESE
+            and cjk_ratio < _CJK_BROKEN_THRESHOLD
+        ):
+            return ProbeResult(
+                strategy="ocr",
+                reason=f"low CJK ratio ({cjk_ratio:.2%}, suspected broken Chinese CMap)",
+                metrics=metrics,
+            )
+
+    # Rule 3: Image-heavy page
+    if image_coverage > _MAX_IMAGE_COVERAGE:
+        return ProbeResult(
+            strategy="ocr",
+            reason=f"high image coverage ({image_coverage:.0%})",
+            metrics=metrics,
+        )
+
+    # Default: native extraction
+    return ProbeResult(
+        strategy="native",
+        reason="text layer looks clean",
+        metrics=metrics,
+    )
