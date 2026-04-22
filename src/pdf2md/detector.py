@@ -1,7 +1,10 @@
 """Probe PDF text-layer quality and pick extraction strategy."""
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Literal
+
+import pymupdf
 
 # CJK Unicode ranges we consider "Chinese text":
 # U+3000-303F  CJK Symbols and Punctuation
@@ -96,3 +99,51 @@ def decide_strategy(
         reason="text layer looks clean",
         metrics=metrics,
     )
+
+
+_PROBE_MAX_PAGES = 3  # Only scan the first N pages for speed
+
+
+def probe(pdf_path: Path | str) -> ProbeResult:
+    """Open PDF, measure text-layer quality on first pages, decide strategy."""
+    pdf_path = Path(pdf_path)
+    doc = pymupdf.open(pdf_path)
+    try:
+        pages = doc.page_count
+        probe_pages = min(pages, _PROBE_MAX_PAGES)
+
+        total_chars = 0
+        cjk_chars = 0
+        image_area = 0.0
+        page_area = 0.0
+
+        for i in range(probe_pages):
+            page = doc[i]
+            text = page.get_text()
+            total_chars += len(text)
+            cjk_chars += count_cjk_chars(text)
+
+            rect = page.rect
+            page_area += rect.width * rect.height
+
+            for img in page.get_images(full=True):
+                # get_image_bbox(img[7]) returns bbox tuple
+                try:
+                    bbox = page.get_image_bbox(img)
+                    image_area += (bbox.x1 - bbox.x0) * (bbox.y1 - bbox.y0)
+                except Exception:
+                    # Fall back: assume average image size of 20% of page
+                    image_area += 0.2 * rect.width * rect.height
+
+        image_coverage = image_area / page_area if page_area else 0.0
+        # Clamp to [0, 1] in case images overlap
+        image_coverage = min(image_coverage, 1.0)
+
+        return decide_strategy(
+            total_chars=total_chars,
+            cjk_chars=cjk_chars,
+            pages=probe_pages,
+            image_coverage=image_coverage,
+        )
+    finally:
+        doc.close()

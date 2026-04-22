@@ -69,3 +69,15 @@ class TestDecideStrategy:
         assert result.metrics["cjk_chars"] == 3000
         assert result.metrics["pages"] == 10
         assert result.metrics["image_coverage"] == 0.1
+
+
+from pdf2md.detector import probe
+
+
+class TestProbe:
+    def test_probe_clean_chinese_pdf(self, clean_zh_pdf):
+        result = probe(clean_zh_pdf)
+        assert result.strategy == "native"
+        assert result.metrics["cjk_chars"] > 0
+        assert result.metrics["pages"] == 1
+        assert result.metrics["total_chars"] > 0
