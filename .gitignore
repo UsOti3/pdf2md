@@ -26,6 +26,8 @@ drafts/
 *.md
 !README.md
 !docs/**/*.md
+*.log
+tests/fixtures/*.pdf
 
 # Build
 dist/
