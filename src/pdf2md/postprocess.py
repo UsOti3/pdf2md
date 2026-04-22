@@ -51,3 +51,10 @@ def strip_page_artifacts(text: str) -> str:
     result = "\n".join(kept)
     result = re.sub(r"\n{3,}", "\n\n", result)
     return result
+
+
+def clean(text: str) -> str:
+    """Apply all postprocessing transforms in order."""
+    text = strip_page_artifacts(text)
+    text = normalize_whitespace(text)
+    return text

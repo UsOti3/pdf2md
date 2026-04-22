@@ -45,3 +45,20 @@ class TestStripPageArtifacts:
     def test_keeps_numbers_in_bullet_lists(self):
         md = "- 1\n- 2\n- 3"
         assert strip_page_artifacts(md) == md
+
+
+from pdf2md.postprocess import clean
+
+
+class TestClean:
+    def test_clean_applies_all_transforms(self):
+        raw = "\n\n# Title   \n\n\nPage 1 of 3\n\ncontent    \n\n\n"
+        result = clean(raw)
+        # Should have trimmed leading/trailing, removed page marker,
+        # collapsed multiple blanks, stripped trailing spaces
+        assert "Page 1 of 3" not in result
+        assert not result.startswith("\n")
+        assert not result.endswith("\n")
+        assert "   \n" not in result  # no trailing-space lines
+        assert result.startswith("# Title")
+        assert "content" in result
