@@ -1,116 +1,176 @@
 # pdf2md
 
-Convert any PDF into LLM-ready markdown, with Chinese-preserving OCR fallback.
+把 PDF 变成电脑和 AI 能读懂的文字(Markdown),**中文一个字都不丢**。
 
-Built for medical reports, corporate policies, market research, financial statements — anything you want a language model to read.
+为医疗报告、企业制度、市场研究、财务报表而生 —— 凡是你想让大模型读的 PDF,都能转。
 
-## Quick start
+---
+
+## 这玩意儿干啥用的(大白话)
+
+你有一堆 PDF,想让 AI 帮你分析。但 AI 不能直接"看"PDF,得先转成纯文字。
+
+市面工具遇到**中文字体有问题的 PDF 会卡死或丢中文**。pdf2md 专门解决这个:**自动判断**该用哪种方法,中文完整保留。
+
+聪明在于"分层兜底":
+
+```
+PDF 进来 → 先花 1 秒"体检"
+   ├─ 文字层干净   → 快速通道(pymupdf4llm,2-14 秒搞定)
+   └─ 扫描件/中文坏 → OCR 通道(ocrmypdf + Tesseract,慢但能救)
+```
+
+什么时候自动走 OCR:
+- PDF 是扫描件(没有文字层)
+- 中文字体的 Unicode 映射坏了(医疗 PDF 常见)
+- 整页几乎都是图片
+
+---
+
+## 快速开始
 
 ```bash
 pdf2md report.pdf
-# → report.md + report.log in the same directory
+# → 同目录生成 report.md + report.log
 ```
 
-## What it does
+就这一条命令,95% 的情况够用。
 
-1. **Probes** the PDF's text layer in under 1 second
-2. **Native path** (fast, ~2s/page): uses `pymupdf4llm` when text layer is clean
-3. **OCR path** (robust, ~30-60s/page): falls back to `ocrmypdf` + Tesseract when:
-   - PDF is a scan (no text layer)
-   - Chinese fonts have broken Unicode mappings (common in medical PDFs)
-   - Page is image-heavy
+---
 
-## Installation
+## 安装
 
-### Windows (one-time setup)
+### Windows(一次性配置)
 
 ```powershell
-# From C:\workspace\pdf2md\
+# 在 C:\workspace\pdf2md\ 目录下
 .\scripts\install.ps1
 ```
 
-Installs:
-- Python dependencies into `.venv/`
-- Tesseract OCR 5.x + `chi_sim` language pack
-- Ghostscript 10.x (required by ocrmypdf)
+会装好:
+- Python 依赖(进 `.venv/`)
+- Tesseract OCR 5.x + `chi_sim` 简体中文语言包
+- Ghostscript 10.x(ocrmypdf 需要)
 
-### Manual Python install
+> ⚠️ 国内网络 winget 经常失败。脚本会检测并给出手动下载链接:
+> - Tesseract(勾选 Chinese Simplified 即可顺带装中文包):
+>   https://digi.bib.uni-mannheim.de/tesseract/tesseract-ocr-w64-setup-5.5.0.20241111.exe
+> - Ghostscript(AGPL Windows 64-bit):
+>   https://www.ghostscript.com/releases/gsdnld.html
+
+### 只装 Python 部分
 
 ```bash
 python -m venv .venv
 .venv/Scripts/pip install -e .
 ```
 
-You still need Tesseract and Ghostscript on your PATH. See `scripts/install.ps1` for details.
+仍需自行把 Tesseract 和 Ghostscript 装到 PATH。
 
-## Usage
+---
 
-### Single file
+## 用法
+
+### 单个文件
 
 ```bash
 pdf2md report.pdf
 pdf2md report.pdf -o out/result.md
+pdf2md report.pdf -o out/          # -o 给目录也行,自动写进去
 ```
 
-### Batch
+### 批量
 
 ```bash
-pdf2md *.pdf                   # shell glob, one .md per input
-pdf2md *.pdf -o output_dir/    # all markdowns go to output_dir/
+pdf2md *.pdf                # 通配符,每个 PDF 出一个 .md
+pdf2md *.pdf -o output_dir/ # 所有 markdown 进 output_dir/
 ```
 
-### Tuning
+### 调节选项
 
-| Flag | What it does |
+| 选项 | 作用 |
 |---|---|
-| `--force-ocr` | Skip detection, always OCR. Slower but safer. |
-| `--no-ocr` | Forbid OCR. Fails loudly if detector wanted it. |
-| `--lang chi_sim+eng` | Override OCR language. Auto-chosen otherwise. |
-| `--dry-run` | Only probe; print strategy choice without extracting. |
-| `-v` / `--verbose` | Print probe reasoning. |
-| `-q` / `--quiet` | Errors only. |
+| `--force-ocr` | 跳过探测,强制 OCR。更慢但更稳。 |
+| `--no-ocr` | 禁止 OCR。探测想用 OCR 时会明确报错。 |
+| `--lang chi_sim+eng` | 指定 OCR 语言。默认自动选。 |
+| `--dry-run` | 只探测,打印走哪条路,不实际转换。 |
+| `-v` / `--verbose` | 打印探测理由。 |
+| `-q` / `--quiet` | 只报错。 |
 
-### Exit codes
+### 退出码
 
-- `0` — success
-- `1` — conversion failed (OCR crashed etc.)
-- `2` — bad arguments (file not found, not a PDF)
-- `3` — PDF encrypted
+- `0` 成功
+- `1` 转换失败(OCR 崩溃等)
+- `2` 参数错误(文件不存在、非 PDF)
+- `3` PDF 加密
 
-## Output
+---
 
-Each PDF produces two files:
-- `<name>.md` — the markdown
-- `<name>.log` — a JSONL entry recording strategy, timing, probe metrics, warnings
+## 输出
 
-Example log entry:
+每份 PDF 产出两个文件:
+- `<名字>.md` —— Markdown 正文
+- `<名字>.log` —— 一行 JSON,记录用了哪条策略、耗时、探测指标、警告
+
+日志示例:
 ```json
-{"source_pdf": "report.pdf", "output_md": "report.md", "strategy_used": "ocr",
- "elapsed_seconds": 42.3, "probe": {"strategy": "ocr", "reason": "low CJK ratio (1.2%...)"},
+{"source_pdf": "report.pdf", "output_md": "report.md", "strategy_used": "native",
+ "elapsed_seconds": 8.7, "probe": {"strategy": "native", "reason": "text layer looks clean"},
  "warnings": []}
 ```
 
-## How the detector decides
+---
 
-Scans the first 3 pages, then:
+## 探测器怎么判断走哪条路
 
-| Condition | Decision |
+扫描前 3 页,然后:
+
+| 条件 | 决定 |
 |---|---|
-| `< 50 chars/page` | OCR (scanned) |
-| `CJK ratio < 5%` and document has some CJK | OCR (broken font) |
-| `image coverage > 80%` | OCR (image-only) |
-| else | Native |
+| `< 50 字符/页` | OCR(判定为扫描件) |
+| `中文占比 < 5%` 且文档含中文 | OCR(判定中文字体损坏) |
+| `图片覆盖 > 80%` | OCR(判定图片页) |
+| 其他 | 原生快速通道 |
 
-Override with `--force-ocr` or `--no-ocr`.
+用 `--force-ocr` / `--no-ocr` 手动覆盖。
 
-## Development
+---
+
+## 实测性能(i5-8265U / 8GB 笔记本)
+
+| 场景 | 耗时 | 中文 |
+|---|---|---|
+| 小制度 PDF(几百 KB) | 1-9 秒 | 100% 完整 |
+| 17MB 英文论文 | 14.5 秒 | — |
+
+轻量、内存友好,普通笔记本完全够跑。
+
+---
+
+## 项目定位
+
+pdf2md 是一套"制度知识中台"的**底层管道**,上面还有两层(规划中):
+
+```
+matrix-skill  —— 制度全景映射矩阵(规划中)
+policy-skill  —— 制度 → 结构化知识卡片(规划中)
+pdf2md        —— PDF → markdown(本仓库,已可用)  ←
+```
+
+---
+
+## 开发
 
 ```bash
 .venv/Scripts/pip install -e ".[dev]"
 .venv/Scripts/pytest
 ```
 
-Test fixtures are generated on first run inside `tests/fixtures/`. Don't commit real user PDFs.
+测试样本(`tests/fixtures/`)首次运行时自动生成。**不要提交真实用户 PDF。**
+
+当前测试:43 passed + 3 skipped(3 个 skip 是 OCR 测试,装好 Tesseract 后自动启用)。
+
+---
 
 ## License
 
