@@ -22,13 +22,22 @@ $tesseract = Get-Command tesseract -ErrorAction SilentlyContinue
 if ($tesseract) {
     Write-Host "[3/4] Tesseract already on PATH: $($tesseract.Path)" -ForegroundColor Green
 } else {
-    Write-Host "[3/4] Tesseract not found. Installing via winget..." -ForegroundColor Yellow
-    try {
-        winget install --id UB-Mannheim.TesseractOCR --accept-package-agreements --accept-source-agreements
-        Write-Host "Tesseract installed. You may need to restart your shell for PATH updates." -ForegroundColor Green
-    } catch {
-        Write-Host "winget install failed. Install manually from:" -ForegroundColor Red
-        Write-Host "  https://github.com/UB-Mannheim/tesseract/wiki" -ForegroundColor Red
+    Write-Host "[3/4] Tesseract not found. Trying winget..." -ForegroundColor Yellow
+    # winget is a native exe: a failed install sets $LASTEXITCODE but does NOT throw,
+    # so a try/catch would falsely report success. Verify the binary explicitly instead.
+    try { winget install --id UB-Mannheim.TesseractOCR --accept-package-agreements --accept-source-agreements } catch {}
+    $tesseract = Get-Command tesseract -ErrorAction SilentlyContinue
+    if (-not $tesseract -and (Test-Path "C:\Program Files\Tesseract-OCR\tesseract.exe")) {
+        $tesseract = Get-Item "C:\Program Files\Tesseract-OCR\tesseract.exe"
+    }
+    if ($tesseract) {
+        Write-Host "Tesseract installed OK. Restart your shell so PATH updates take effect." -ForegroundColor Green
+    } else {
+        Write-Host "Tesseract did NOT install (winget exit code: $LASTEXITCODE)." -ForegroundColor Red
+        Write-Host "winget commonly fails in mainland China (source/network errors)." -ForegroundColor Red
+        Write-Host "MANUAL FIX - download and run this installer, tick 'Chinese (Simplified)'" -ForegroundColor Yellow
+        Write-Host "during 'Choose Components' to bundle chi_sim in one shot:" -ForegroundColor Yellow
+        Write-Host "  https://digi.bib.uni-mannheim.de/tesseract/tesseract-ocr-w64-setup-5.5.0.20241111.exe" -ForegroundColor Yellow
     }
 }
 
@@ -38,13 +47,20 @@ if (-not $gs) { $gs = Get-Command gs -ErrorAction SilentlyContinue }
 if ($gs) {
     Write-Host "[4/4] Ghostscript already on PATH: $($gs.Path)" -ForegroundColor Green
 } else {
-    Write-Host "[4/4] Ghostscript not found. Installing via winget..." -ForegroundColor Yellow
-    try {
-        winget install --id ArtifexSoftware.GhostScript --accept-package-agreements --accept-source-agreements
-        Write-Host "Ghostscript installed. You may need to restart your shell." -ForegroundColor Green
-    } catch {
-        Write-Host "winget install failed. Install manually from:" -ForegroundColor Red
-        Write-Host "  https://www.ghostscript.com/releases/gsdnld.html" -ForegroundColor Red
+    Write-Host "[4/4] Ghostscript not found. Trying winget..." -ForegroundColor Yellow
+    try { winget install --id ArtifexSoftware.GhostScript --accept-package-agreements --accept-source-agreements } catch {}
+    $gs = Get-Command gswin64c -ErrorAction SilentlyContinue
+    if (-not $gs) { $gs = Get-Command gs -ErrorAction SilentlyContinue }
+    if (-not $gs -and (Test-Path "C:\Program Files\gs")) {
+        $gsExe = Get-ChildItem "C:\Program Files\gs" -Recurse -Filter "gswin64c.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($gsExe) { $gs = $gsExe }
+    }
+    if ($gs) {
+        Write-Host "Ghostscript installed OK. Restart your shell so PATH updates take effect." -ForegroundColor Green
+    } else {
+        Write-Host "Ghostscript did NOT install (winget exit code: $LASTEXITCODE)." -ForegroundColor Red
+        Write-Host "MANUAL FIX - download the AGPL Windows 64-bit installer and run it:" -ForegroundColor Yellow
+        Write-Host "  https://www.ghostscript.com/releases/gsdnld.html" -ForegroundColor Yellow
     }
 }
 
