@@ -103,7 +103,11 @@ def _process_one(pdf, output_path, out_dir, multiple, force_ocr, no_ocr,
     elif multiple:
         md_path = out_dir / (pdf.stem + ".md")
     else:
-        md_path = Path(output_path)
+        out = Path(output_path)
+        if out.is_dir() or str(output_path).endswith(("/", "\\")):
+            md_path = out / (pdf.stem + ".md")
+        else:
+            md_path = out
 
     md_path.parent.mkdir(parents=True, exist_ok=True)
     md_path.write_text(result.markdown, encoding="utf-8")

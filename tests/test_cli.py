@@ -75,3 +75,20 @@ class TestCliFlags:
         assert entry["strategy_used"] == "native"
         assert "probe" in entry
         assert "warnings" in entry
+
+    def test_single_pdf_output_into_existing_directory(
+        self, clean_zh_pdf: Path, tmp_path: Path
+    ):
+        """Regression: -o existing_dir/ must write <stem>.md inside the dir, not crash."""
+        dst_pdf = tmp_path / "report.pdf"
+        dst_pdf.write_bytes(clean_zh_pdf.read_bytes())
+        output_dir = tmp_path / "out"
+        output_dir.mkdir()
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(dst_pdf), "-o", str(output_dir)])
+        assert result.exit_code == 0, result.output
+
+        expected_md = output_dir / "report.md"
+        assert expected_md.exists(), f"Expected {expected_md} to exist"
+        assert "基因检测报告" in expected_md.read_text(encoding="utf-8")
