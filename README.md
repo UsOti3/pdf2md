@@ -1,5 +1,14 @@
 # pdf2md
 
+> **English Overview**
+>
+> Local, privacy-first **PDF-to-Markdown CLI for LLMs** built to preserve CJK text cleanly without cloud uploads.
+> - **Tiered Fallback Pipeline**: Probes the first 3 pages (~1s) for text density (`< 50 chars/page`), broken CJK Unicode CMap (`< 5%` CJK ratio), and image coverage (`> 80%`), then routes automatically to either the fast native extractor (`pymupdf4llm`) or local OCR (`ocrmypdf` + Tesseract + Ghostscript).
+> - **Structured Outputs & Telemetry**: Emits clean `<name>.md` plus a single-line JSONL sidecar `<name>.log` recording strategy, probe metrics, timings, and warnings; supports `--dry-run`, `--force-ocr`, `--no-ocr`, and batch globs.
+> - **Quick Start**: `pip install -e .` then `pdf2md report.pdf` (43+ unit tests, MIT licensed).
+>
+> *(Full documentation in Chinese below.)*
+
 把 PDF 变成电脑和 AI 能读懂的文字(Markdown),**中文一个字都不丢**。
 
 为医疗报告、企业制度、市场研究、财务报表而生 —— 凡是你想让大模型读的 PDF,都能转。
@@ -43,7 +52,7 @@ pdf2md report.pdf
 ### Windows(一次性配置)
 
 ```powershell
-# 在 C:\workspace\pdf2md\ 目录下
+# 在仓库根目录下
 .\scripts\install.ps1
 ```
 
